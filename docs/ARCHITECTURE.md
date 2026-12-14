@@ -63,7 +63,8 @@ frontend/
   src/lib/session.ts          server-side GET /api/me with the forwarded cookie
   src/lib/types.ts            string unions + API response types
   src/lib/constants.ts        labels and badge colours
-  desktop/                    optional Electron officer console
+  desktop/                    Electron desktop app (users + officers); loads
+                              the frontend and can auto-start both servers
 docs/                         architecture, API registry, progress, running guide
 ```
 
@@ -140,6 +141,26 @@ reachable from that server, not from the visitor's browser. `FRONTEND_ORIGIN`
 on the API is only for direct cross-origin calls with credentials (CORS); the
 normal browser flow does not use CORS. Because production adds `Secure` to the
 cookie, serve the frontend over HTTPS.
+
+## Desktop app
+
+`frontend/desktop/` is an Electron shell over the frontend, for users and
+officers. It has no UI or business logic of its own: the window loads
+`APP_URL` (default `http://localhost:3000`), so the desktop app talks to the
+same proxy rewrite and the same session cookie as a browser.
+
+- `main.js` — window, menus (Go, Officer, View, Help), navigation guard
+  (other origins open in the system browser), single-instance lock.
+  `--officer` opens `/officer/dashboard`.
+- `servers.js` — when `APP_URL` is local and not answering, starts
+  `npm run dev` in `backend/` (waits for `:4000/api/health`) and then in
+  `frontend/` (waits for `:3000/api/health`). Output goes to the Electron
+  `userData/logs` folder. On quit it stops only the process trees it started
+  (`taskkill /T` on Windows, process group on macOS/Linux). `AUTO_START=0`
+  disables this.
+- `status.html` — local progress/error screen; its Retry button sets
+  `#retry`, which `main.js` catches to boot again.
+- The renderer runs sandboxed with `contextIsolation` and no Node.js.
 
 ## Data model
 

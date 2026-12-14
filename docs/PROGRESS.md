@@ -50,6 +50,33 @@ apps, and the docs and root scripts describe that layout.
   checkout. Verified up to the database check here (no PostgreSQL/Docker on
   this machine); start/stop of background servers tested separately.
 
+- `docs/EcoWaste Viva Preparation Guide.pdf` was regenerated for the two-app
+  architecture (Express API, proxy rewrite and cookie flow, photos in
+  PostgreSQL, Electron wrapper, `run.sh`, 53 Q&As). Its editable source is
+  `docs/viva-guide.html`; the regenerate command (headless Edge
+  `--print-to-pdf`) is in the comment at the top of that file.
+
+- `frontend/desktop/` is now the full EcoWaste desktop app (users and
+  officers), replacing the officer-only wrapper from T9. `main.js` adds Go /
+  Officer / View / Help menus, `--officer` (`npm run start:officer`), a
+  navigation guard (other origins open in the system browser), sandboxed
+  renderer and a single-instance lock. `servers.js` auto-starts `backend` then
+  `frontend` (`npm run dev`) when `APP_URL` is local and down, logs to
+  `userData/logs`, and stops only the process trees it started on quit.
+  `status.html` is the progress/error screen with Retry. Verified with an
+  Electron harness (scratch, not committed): cold start → API → frontend → home
+  page rendered; `--officer` → `/login` when signed out; `AUTO_START=0` →
+  error screen; Retry re-boots; both servers stopped after quit. Not verified:
+  signed-in flows inside the desktop window (no PostgreSQL on this machine).
+- `run-desktop.sh` (root) = `./run.sh --desktop`: the normal `run.sh` setup and
+  server start, then `npm --prefix frontend/desktop run start` (or
+  `start:officer` with `--officer`) with `AUTO_START=0`; closing the window
+  ends the script and its EXIT trap stops both servers. `run.sh` installs
+  `frontend/desktop` dependencies when missing in desktop mode. Verified with
+  a copy of `run.sh` whose database/migration steps were stubbed and whose
+  window closed itself: servers started by the script, desktop app connected
+  without starting its own, both servers stopped after the window closed.
+
 Root install is separate: `npm install` at the root installs only
 `concurrently`; `backend/` and `frontend/` still install their own packages.
 

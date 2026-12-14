@@ -1,11 +1,13 @@
 {
-  "name": "ecowaste-officer-console",
-  "version": "1.0.0",
-  "description": "Electron wrapper for the EcoWaste officer area",
+  "name": "ecowaste-desktop",
+  "productName": "EcoWaste",
+  "version": "1.1.0",
+  "description": "EcoWaste desktop app (Electron) for users and officers",
   "main": "main.js",
+  "private": true,
   "scripts": {
     "start": "electron .",
-    "start:prod": "APP_URL=http://localhost:3000 electron ."
+    "start:officer": "electron . --officer"
   },
   "devDependencies": {
     "electron": "^45.0.0"

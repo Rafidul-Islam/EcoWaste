@@ -6,8 +6,11 @@
 #   ./run.sh --prod       production builds (npm run build && npm start)
 #   ./run.sh --no-seed    skip seeding demo data
 #   ./run.sh --no-docker  do not touch Docker; use the database in backend/.env
+#   ./run.sh --desktop    open the Electron desktop app instead of a browser
+#   ./run.sh --officer    desktop app, opened on the officer dashboard
 #
-# Works in Git Bash (Windows), macOS and Linux. Ctrl+C stops both apps.
+# Works in Git Bash (Windows), macOS and Linux. Ctrl+C (or closing the
+# desktop window) stops everything.
 
 set -euo pipefail
 
@@ -17,6 +20,8 @@ cd "$ROOT"
 MODE="dev"
 SEED=1
 USE_DOCKER=1
+DESKTOP=0
+OFFICER=0
 DB_CONTAINER="ecowaste-db"
 API_PORT=4000
 WEB_PORT=3000
@@ -26,7 +31,9 @@ for arg in "$@"; do
     --prod) MODE="prod" ;;
     --no-seed) SEED=0 ;;
     --no-docker) USE_DOCKER=0 ;;
-    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --desktop) DESKTOP=1 ;;
+    --officer) DESKTOP=1; OFFICER=1 ;;
+    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (see --help)" >&2; exit 1 ;;
   esac
 done
@@ -99,6 +106,10 @@ for app in backend frontend; do
     npm --prefix "$app" install
   fi
 done
+if [ "$DESKTOP" = 1 ] && [ ! -d frontend/desktop/node_modules ]; then
+  info "Installing desktop app dependencies (downloads Electron)"
+  npm --prefix frontend/desktop install
+fi
 
 # --- 5. Migrations and seed --------------------------------------------------
 info "Applying database migrations"
@@ -166,6 +177,12 @@ npm --prefix frontend run "$FRONTEND_CMD" > >(prefix "[web]") 2>&1 &
 PIDS+=($!)
 wait_for "http://localhost:$WEB_PORT/api/health" "Frontend" 120
 
+if [ "$DESKTOP" = 1 ]; then
+  STOP_HINT="Close the desktop window (or press Ctrl+C) to stop."
+else
+  STOP_HINT="Press Ctrl+C to stop."
+fi
+
 cat <<EOF
 
   EcoWaste is running ($MODE)
@@ -174,9 +191,20 @@ cat <<EOF
     Officer: officer@ecowaste.test / Officer123!
     User:    user1@ecowaste.test   / User1234!
 
-  Press Ctrl+C to stop.
+  $STOP_HINT
 
 EOF
 
-# Return as soon as either app exits; the EXIT trap then stops the other one.
-wait -n "${PIDS[@]}" || warn "An app exited with an error; stopping EcoWaste."
+if [ "$DESKTOP" = 1 ]; then
+  # The servers are already up, so the desktop app only opens the window.
+  # When the window closes, npm returns and the EXIT trap stops both servers.
+  DESKTOP_SCRIPT="start"
+  [ "$OFFICER" = 1 ] && DESKTOP_SCRIPT="start:officer"
+  info "Opening the EcoWaste desktop app"
+  APP_URL="http://localhost:$WEB_PORT" AUTO_START=0 \
+    npm --prefix frontend/desktop run "$DESKTOP_SCRIPT" > >(prefix "[app]") 2>&1 \
+    || warn "The desktop app exited with an error."
+else
+  # Return as soon as either app exits; the EXIT trap then stops the other one.
+  wait -n "${PIDS[@]}" || warn "An app exited with an error; stopping EcoWaste."
+fi

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>EcoWaste</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fafaf9; --ink: #1c1917; --muted: #78716c; --card: #fff; --line: #e7e5e4; --accent: #16a34a; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1c1917; --ink: #fafaf9; --muted: #a8a29e; --card: #292524; --line: #44403c; } }
+  body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--ink); font: 14px/1.6 system-ui, "Segoe UI", sans-serif; }
+  .box { width: min(560px, 90vw); text-align: center; }
+  .logo { font-size: 22px; font-weight: 700; color: var(--accent); margin-bottom: 18px; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+  p { color: var(--muted); margin: 0; }
+  pre { text-align: left; white-space: pre-wrap; word-break: break-word; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: 12px/1.5 Consolas, monospace; color: var(--ink); max-height: 45vh; overflow: auto; margin: 14px 0 0; }
+  button { margin-top: 20px; padding: 8px 20px; background: var(--accent); color: #fff; border: 0; border-radius: 8px; font: inherit; cursor: pointer; }
+  button:hover { filter: brightness(0.92); }
+  .spinner { width: 28px; height: 28px; margin: 0 auto 16px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="logo">EcoWaste</div>
+  <div id="loading">
+    <div class="spinner"></div>
+    <p id="message">Connecting…</p>
+  </div>
+  <div id="error" hidden>
+    <h1>Cannot open EcoWaste</h1>
+    <pre id="details"></pre>
+    <button type="button" id="retry">Retry</button>
+  </div>
+</div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const text = params.get("msg") || "";
+  if (params.get("mode") === "error") {
+    document.getElementById("loading").hidden = true;
+    document.getElementById("error").hidden = false;
+    document.getElementById("details").textContent = text;
+  } else if (text) {
+    document.getElementById("message").textContent = text;
+  }
+  // The main process listens for this in-page navigation and boots again.
+  document.getElementById("retry").addEventListener("click", () => { location.hash = "retry"; });
+</script>
+</body>
+</html>

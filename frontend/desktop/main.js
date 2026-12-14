@@ -1,152 +1,231 @@
+// EcoWaste desktop app: the full web app (users and officers) in an Electron
+// window. It loads the Next.js frontend, so there is no duplicated UI or
+// logic; when the local servers are not running it starts them itself.
+//
+//   npm start                 open the app (home page)
+//   npm run start:officer     open straight on the officer dashboard
+//   APP_URL=https://...       use a deployed frontend instead of localhost
+//   AUTO_START=0              never start local servers
+
 const { app, BrowserWindow, Menu, shell } = require("electron");
+const path = require("node:path");
 
-const APP_URL = process.env.APP_URL || "http://localhost:3000";
-const OFFICER_URL = `${APP_URL}/officer/dashboard`;
+const servers = require("./servers");
 
-function createMenu(win) {
+const APP_URL = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+const APP_ORIGIN = new URL(APP_URL).origin;
+const START_PATH = process.argv.includes("--officer") ? "/officer/dashboard" : "/";
+const AUTO_START = process.env.AUTO_START !== "0";
+
+let win = null;
+let booting = false;
+
+function logDir() {
+  return path.join(app.getPath("userData"), "logs");
+}
+
+function go(route) {
+  if (win) win.loadURL(`${APP_URL}${route}`);
+}
+
+function showStatus(mode, message) {
+  if (win) win.loadFile(path.join(__dirname, "status.html"), { query: { mode, msg: message } });
+}
+
+async function boot() {
+  if (booting) return;
+  booting = true;
+  showStatus("loading", "Connecting to EcoWaste…");
+  try {
+    if (!(await servers.isUp(`${APP_URL}/api/health`))) {
+      if (!AUTO_START || !servers.canAutoStart(APP_URL)) {
+        throw new Error(
+          `EcoWaste is not reachable at ${APP_URL}.\n\nStart the backend and the frontend (for example with ./run.sh), then click Retry.`,
+        );
+      }
+      await servers.start({
+        appUrl: APP_URL,
+        logDir: logDir(),
+        onStatus: (message) => showStatus("loading", message),
+      });
+    }
+    await win.loadURL(`${APP_URL}${START_PATH}`);
+  } catch (error) {
+    showStatus("error", error.message);
+  } finally {
+    booting = false;
+  }
+}
+
+function isAppUrl(url) {
+  try {
+    return new URL(url).origin === APP_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
+function openExternal(url) {
+  if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+}
+
+function goBack() {
+  const history = win.webContents.navigationHistory;
+  if (history.canGoBack()) history.goBack();
+}
+
+function goForward() {
+  const history = win.webContents.navigationHistory;
+  if (history.canGoForward()) history.goForward();
+}
+
+function createMenu() {
   const template = [
+    {
+      label: "File",
+      submenu: [
+        { label: "Home", accelerator: "CmdOrCtrl+H", click: () => go("/") },
+        { type: "separator" },
+        process.platform === "darwin" ? { role: "close" } : { role: "quit" },
+      ],
+    },
+    {
+      label: "Go",
+      submenu: [
+        { label: "Marketplace", accelerator: "CmdOrCtrl+1", click: () => go("/marketplace") },
+        { label: "New lot", accelerator: "CmdOrCtrl+N", click: () => go("/lots/new") },
+        { label: "My lots", accelerator: "CmdOrCtrl+2", click: () => go("/my-lots") },
+        { label: "My orders", accelerator: "CmdOrCtrl+3", click: () => go("/my-orders") },
+        { label: "Profile", accelerator: "CmdOrCtrl+4", click: () => go("/profile") },
+        { type: "separator" },
+        { label: "Back", accelerator: "Alt+Left", click: goBack },
+        { label: "Forward", accelerator: "Alt+Right", click: goForward },
+      ],
+    },
+    {
+      label: "Officer",
+      submenu: [
+        { label: "Dashboard", accelerator: "CmdOrCtrl+Shift+1", click: () => go("/officer/dashboard") },
+        { label: "Users", accelerator: "CmdOrCtrl+Shift+2", click: () => go("/officer/users") },
+        { label: "Lots", accelerator: "CmdOrCtrl+Shift+3", click: () => go("/officer/lots") },
+      ],
+    },
     {
       label: "View",
       submenu: [
-        {
-          label: "Dashboard",
-          accelerator: "CmdOrCtrl+1",
-          click: () => win.loadURL(`${APP_URL}/officer/dashboard`),
-        },
-        {
-          label: "Users",
-          accelerator: "CmdOrCtrl+2",
-          click: () => win.loadURL(`${APP_URL}/officer/users`),
-        },
-        {
-          label: "Lots",
-          accelerator: "CmdOrCtrl+3",
-          click: () => win.loadURL(`${APP_URL}/officer/lots`),
-        },
+        { role: "reload" },
+        { role: "forceReload" },
         { type: "separator" },
-        {
-          label: "Reload",
-          accelerator: "CmdOrCtrl+R",
-          click: () => win.reload(),
-        },
-        {
-          label: "Force Reload",
-          accelerator: "CmdOrCtrl+Shift+R",
-          click: () => win.webContents.reloadIgnoringCache(),
-        },
+        { role: "resetZoom" },
+        { role: "zoomIn" },
+        { role: "zoomOut" },
         { type: "separator" },
-        {
-          label: "Toggle Developer Tools",
-          accelerator: "CmdOrCtrl+Shift+I",
-          click: () => win.webContents.toggleDevTools(),
-        },
+        { role: "togglefullscreen" },
+        { role: "toggleDevTools" },
       ],
     },
     {
       label: "Window",
-      submenu: [
-        { role: "minimize" },
-        { role: "zoom" },
-        { type: "separator" },
-        { role: "close" },
-      ],
+      submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { role: "close" }],
     },
     {
       label: "Help",
       submenu: [
         {
-          label: "Open in Browser",
-          click: () => shell.openExternal(OFFICER_URL),
+          label: "Open This Page in Browser",
+          click: () => {
+            const url = win.webContents.getURL();
+            openExternal(isAppUrl(url) ? url : APP_URL);
+          },
         },
-        {
-          label: "API Health Check",
-          click: () => shell.openExternal(`${APP_URL}/api/health`),
-        },
+        { label: "API Health Check", click: () => openExternal(`${APP_URL}/api/health`) },
+        { label: "Open Server Logs Folder", click: () => shell.openPath(logDir()) },
       ],
     },
   ];
 
-  // macOS: add a standard app menu as the first item
   if (process.platform === "darwin") {
-    template.unshift({
-      label: app.name,
-      submenu: [
-        { role: "about" },
-        { type: "separator" },
-        { role: "services" },
-        { type: "separator" },
-        { role: "hide" },
-        { role: "hideOthers" },
-        { role: "unhide" },
-        { type: "separator" },
-        { role: "quit" },
-      ],
-    });
+    template.unshift({ role: "appMenu" });
   }
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 function createWindow() {
-  const win = new BrowserWindow({
+  win = new BrowserWindow({
     width: 1280,
-    height: 820,
-    minWidth: 800,
+    height: 840,
+    minWidth: 820,
     minHeight: 600,
-    title: "EcoWaste Officer Console",
+    title: "EcoWaste",
+    backgroundColor: "#fafaf9",
     webPreferences: {
-      // The app is a thin shell over a local web server — no Node integration
-      // needed in the renderer. Keep the default sandbox.
+      // A thin shell over the web app: no Node.js in the page.
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
     },
   });
 
-  createMenu(win);
+  // Keep the window title stable instead of each page's <title>.
+  win.on("page-title-updated", (event) => event.preventDefault());
 
-  // Keep the title bar set even when the loaded page sets its own <title>.
-  win.on("page-title-updated", (event) => {
+  // Links that open a new window, and navigation away from the app,
+  // go to the system browser instead of inside the desktop window.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAppUrl(url)) {
+      win.loadURL(url);
+    } else {
+      openExternal(url);
+    }
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (event, url) => {
+    if (url.startsWith("file:") || isAppUrl(url)) return;
     event.preventDefault();
+    openExternal(url);
   });
 
-  win.loadURL(OFFICER_URL).catch((err) => {
-    // Server not reachable: show a friendly error page instead of a blank window.
-    win.loadURL(
-      `data:text/html,
-      <html><head><meta charset="utf-8">
-      <style>
-        body{font-family:system-ui,sans-serif;display:flex;align-items:center;
-             justify-content:center;height:100vh;margin:0;background:#fafaf9;color:#1c1917}
-        .box{text-align:center;max-width:420px;padding:2rem}
-        h1{font-size:1.25rem;font-weight:600;margin-bottom:.75rem}
-        p{font-size:.875rem;color:#78716c;line-height:1.6}
-        code{background:#f5f5f4;padding:.15em .4em;border-radius:.25rem;font-size:.8rem}
-        button{margin-top:1.5rem;padding:.5rem 1.25rem;background:#16a34a;color:#fff;
-               border:none;border-radius:.5rem;font-size:.875rem;cursor:pointer}
-        button:hover{background:#15803d}
-      </style></head>
-      <body><div class="box">
-        <h1>Cannot connect to EcoWaste</h1>
-        <p>Make sure the Next.js server is running at<br>
-           <code>${APP_URL}</code><br>then click Retry.</p>
-        <button onclick="location.href='${OFFICER_URL}'">Retry</button>
-      </div></body></html>`,
-    );
-    console.error("Failed to load officer URL:", err.message);
+  // The Retry button on the status page sets location.hash = "retry".
+  win.webContents.on("did-navigate-in-page", (_event, url) => {
+    if (url.startsWith("file:") && url.endsWith("#retry")) boot();
   });
+
+  win.on("closed", () => {
+    win = null;
+  });
+
+  boot();
 }
 
-app.whenReady().then(() => {
-  createWindow();
-
-  // macOS: re-create the window when the dock icon is clicked and no windows are open.
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
   });
-});
 
-app.on("window-all-closed", () => {
-  // On macOS it is conventional to keep the app running until the user quits
-  // explicitly with Cmd+Q.
-  if (process.platform !== "darwin") app.quit();
-});
+  app.whenReady().then(() => {
+    createMenu();
+    createWindow();
+
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+  });
+
+  // Stop the servers this app started (never ones that were already running).
+  let stopping = false;
+  app.on("will-quit", (event) => {
+    if (stopping || !servers.startedAny()) return;
+    event.preventDefault();
+    stopping = true;
+    servers.stopAll().finally(() => app.exit(0));
+  });
+}

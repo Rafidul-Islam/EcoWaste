@@ -234,16 +234,57 @@ material. To plug in a real model, replace that function. It receives
 `imagePath` (`/api/uploads/<id>`; the `Photo` row already exists) and returns a
 `Material` value plus a 0–1 confidence that the user can confirm or override.
 
-## Electron officer console (optional)
+## Desktop app (Electron)
 
-`frontend/desktop/` is a minimal Electron wrapper that loads the running
-frontend at `/officer/dashboard`:
+`frontend/desktop/` is the EcoWaste desktop app for users and officers. It
+opens the full web app in its own window; it contains no UI or business logic
+of its own, so it always matches the web version.
+
+One command from the repo root (Git Bash on Windows, or bash on macOS/Linux)
+does the full `run.sh` setup (database, `.env`, installs, migrations, seed,
+both servers) and then opens the desktop window. Closing the window stops
+everything:
+
+```bash
+./run-desktop.sh              # desktop app
+./run-desktop.sh --officer    # opened on the officer dashboard
+./run-desktop.sh --prod       # production builds; also --no-seed, --no-docker
+```
+
+`./run-desktop.sh` is the same as `./run.sh --desktop`. Or run the app on its
+own:
 
 ```bash
 cd frontend/desktop
-npm install
-npm start                                   # frontend must be running on :3000
-APP_URL=http://192.168.1.10:3000 npm start  # another host
+npm install              # once (downloads Electron)
+npm start                # open the app on the home page
+npm run start:officer    # open straight on the officer dashboard
+```
+
+- **Starts the servers for you.** If `http://localhost:3000` is not running, the
+  app starts the backend, waits for `/api/health`, then starts the frontend,
+  with a progress screen. When you quit, it stops only the servers it started.
+  PostgreSQL must already be running, and `backend/` and `frontend/` must have
+  their dependencies installed (`./run.sh` once does both).
+- **Menus:** Go (Marketplace `Ctrl+1`, New lot `Ctrl+N`, My lots `Ctrl+2`,
+  My orders `Ctrl+3`, Profile `Ctrl+4`, Back/Forward), Officer (Dashboard,
+  Users, Lots: `Ctrl+Shift+1/2/3`), View (reload, zoom, full screen, DevTools),
+  Help (open the page in the browser, API health, server logs folder).
+- **Safe by default:** no Node.js in the page (sandboxed, context isolation);
+  links to other sites open in the system browser.
+- If the app cannot reach the server it shows the reason and a Retry button.
+  Server output is written to the logs folder (Help → Open Server Logs Folder).
+
+Environment variables:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `APP_URL` | `http://localhost:3000` | Frontend to open, e.g. a deployed site |
+| `AUTO_START` | `1` | Set `0` to never start local servers |
+| `BACKEND_URL` | `http://localhost:4000` | API health URL used when auto-starting |
+
+```bash
+APP_URL=https://ecowaste.example.com npm start   # use a deployed frontend
 ```
 
 ## More documentation

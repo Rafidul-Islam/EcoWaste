@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EcoWaste: Viva Preparation Guide</title>
+<!--
+  Source for "docs/EcoWaste Viva Preparation Guide.pdf".
+  Regenerate the PDF (Windows, from the repo root):
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless \
+      --no-pdf-header-footer --print-to-pdf="docs/EcoWaste Viva Preparation Guide.pdf" \
+      "file:///C:/path/to/EcoWaste/docs/viva-guide.html"
+-->
+<style>
+  @page {
+    size: A4;
+    margin: 22mm 20mm 20mm 20mm;
+    @bottom-right { content: counter(page) " / " counter(pages); font: 7pt "Segoe UI", Arial, sans-serif; color: #888; }
+  }
+  :root { --ink: #1f1f1f; --muted: #6b6b6b; --line: #dcdcdc; --head: #f2f2f2; --code: #f6f6f4; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font: 10.5pt/1.55 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); margin: 0; background: #fff; }
+  h1, h2, h3, h4 { font-family: Georgia, "Times New Roman", serif; font-weight: normal; color: #111; break-after: avoid; }
+  h1 { font-size: 25pt; margin: 0 0 4pt; letter-spacing: -0.3pt; }
+  .subtitle { font-size: 11pt; color: #333; margin: 0 0 18pt; }
+  h2 { font-size: 17pt; margin: 22pt 0 8pt; }
+  h3 { font-size: 13pt; margin: 16pt 0 6pt; }
+  h4 { font-size: 13pt; margin: 18pt 0 6pt; }
+  p { margin: 0 0 8pt; }
+  ul, ol { margin: 0 0 8pt; padding-left: 20pt; }
+  li { margin: 0 0 4pt; }
+  ul > li::marker { content: "\2022\00a0\00a0"; font-family: Arial, sans-serif; color: #555; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 12pt; font-size: 10pt; break-inside: avoid; }
+  th { background: var(--head); color: var(--muted); font-weight: normal; text-align: left; }
+  th, td { border: 1px solid var(--line); padding: 5pt 7pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  pre { background: var(--code); border-radius: 4px; padding: 8pt 10pt; font: 8.6pt/1.45 Consolas, "Courier New", monospace; color: #333; white-space: pre; break-inside: avoid; margin: 6pt 0 10pt; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.3pt; }
+  .qa p { margin-bottom: 9pt; break-inside: avoid; }
+  .new { display: inline-block; font: 7pt "Segoe UI", Arial, sans-serif; color: #2f6b2f; border: 1px solid #9cc49c; border-radius: 3px; padding: 0 3pt; margin-left: 3pt; vertical-align: 1pt; }
+  .note { border-left: 3px solid #9cc49c; padding: 4pt 0 4pt 9pt; color: #333; margin: 6pt 0 10pt; }
+</style>
+</head>
+<body>
+
+<h1>EcoWaste: Viva Preparation Guide</h1>
+<p class="subtitle">Municipal Waste &amp; Recycling Marketplace Engine | Desktop &amp; Web Programming | Daffodil International University | Instructor: Pranto Saha | Team of 5<br>
+<span style="color:var(--muted);font-size:9.5pt">Updated for the two-app architecture: Next.js frontend + Express API (December 2026)</span></p>
+
+<h2>1. The project in one minute</h2>
+<p>EcoWaste is a web platform that connects people who have recyclable waste with buyers who want it, and gives municipal officers a clear view of what is being traded. A seller creates a lot (material, quantity, location, photo). Buyers find it in a marketplace with search and filters and place an order. The seller confirms the handover. Every important step is written to a history log, so every lot has a timeline. Officers use a protected admin area with a dashboard, user management and lot moderation.</p>
+<p><b>Opening statement for the viva:</b> Recyclable waste is lost because households, recyclers and municipalities are not connected. EcoWaste is a low-cost, working prototype that lists recyclable lots, lets buyers order them, records the history of each lot, and gives the municipality a dashboard. It is built as two applications: a Next.js frontend for the interface and an Express REST API with PostgreSQL and Prisma for the data and rules, with role-based access for normal users and municipal officers.</p>
+
+<h2>2. Problem and objectives</h2>
+<p><b>Problem.</b> Municipal recycling chains are fragmented. Households cannot tell what is recyclable, recyclers cannot see what material is available nearby, trading is informal, and municipalities lack data on how much waste is actually diverted. The studies reviewed in the proposal each solve only one part (AI classification, blockchain traceability, collection routing, or conceptual marketplaces). There is no simple, low-cost platform that joins listing, trading and traceability.</p>
+<p><b>Objectives</b></p>
+<ul>
+  <li>Let users create lots with a material label that the user confirms or corrects (FR03, FR04, FR09).</li>
+  <li>Provide a marketplace with search and filters by material and location (FR10, FR11).</li>
+  <li>Support buyer orders with status tracking and seller handover confirmation (FR12 to FR14).</li>
+  <li>Record the key events of every lot and show a timeline (FR17 to FR19).</li>
+  <li>Give municipal officers a dashboard, user management and lot moderation (FR20).</li>
+  <li>Test the main workflow end to end.</li>
+</ul>
+
+<h2>3. Users and roles</h2>
+<table>
+  <tr><th style="width:13%">Role</th><th style="width:35%">Who</th><th>What they can do</th></tr>
+  <tr><td>USER</td><td>Citizen, household, small recycler, buyer</td><td>Register, log in, create lots, browse the marketplace, place orders, confirm handover on their own lots, cancel pending orders, view lot timelines</td></tr>
+  <tr><td>OFFICER</td><td>Municipal officer or administrator</td><td>Open the officer dashboard, search users and activate or deactivate them, see all lots in every status, remove abusive lots, open any lot timeline</td></tr>
+</table>
+<p>Public registration creates only USER accounts. Officer accounts are created by the seed script or by a database update. Roles are enforced by the API for every protected route, not only in the interface.</p>
+
+<h2>4. Requirements</h2>
+<h3>4.1 Functional requirements (from the proposal, MoSCoW)</h3>
+<table>
+  <tr><th style="width:27%">Module</th><th style="width:16%">FR IDs</th><th style="width:11%">Priority</th><th>What the system does</th></tr>
+  <tr><td>1. User and access management</td><td>FR01, FR02</td><td>Must</td><td>Registration, login, logout, profile and password change; roles USER and OFFICER enforced by the API</td></tr>
+  <tr><td>2. Classification and listing</td><td>FR03, FR04, FR09</td><td>Must</td><td>Photo upload, material suggestion, user confirms or corrects the label, lot creation with material, quantity, unit and location. The suggestion engine is a stub; the confirm or correct flow works fully</td></tr>
+  <tr><td>3. Marketplace</td><td>FR10, FR11, FR12</td><td>Must</td><td>Search and filter by material and location, sorting, pagination, order placement</td></tr>
+  <tr><td>4. Orders</td><td>FR13, FR14</td><td>Must</td><td>Order status (pending, completed, cancelled) and seller handover confirmation</td></tr>
+  <tr><td>5. Traceability</td><td>FR17, FR18, FR19</td><td>Must</td><td>Append-only lot history log and lot timeline page</td></tr>
+  <tr><td>6. Municipal management</td><td>FR20</td><td>Should</td><td>Dashboard with totals by material and status, user management, lot moderation</td></tr>
+</table>
+
+<h3>4.2 Non-functional requirements</h3>
+<ul>
+  <li><b>Security:</b> hashed passwords, session in an httpOnly cookie, role checks in the API, input validation, parameterised queries.</li>
+  <li><b>Reliability:</b> every state change runs in a database transaction, so a lot and its order never disagree.</li>
+  <li><b>Usability:</b> simple forms, clear status badges, loading, empty and error states, responsive layout.</li>
+  <li><b>Performance:</b> lists are paginated and the columns used for filtering are indexed.</li>
+  <li><b>Maintainability:</b> two apps with a strict layering (page, API client, Express route, service, database), one folder per feature, written API and architecture documents.</li>
+  <li><b>Portability:</b> runs on any machine with Node.js and PostgreSQL; <code>run.sh</code> starts the database, the API and the frontend with one command.</li>
+</ul>
+
+<h3>4.3 Out of scope (as stated in the proposal)</h3>
+<p>Pickup requests, collector routing, bin reports, ratings, notifications, English and Bangla switching (FR05 to FR08, FR15, FR16, FR21 to FR26), a real blockchain, online payments (money is exchanged outside the system), native mobile apps, and training an AI model from scratch.</p>
+
+<h2>5. System architecture</h2>
+<pre>Browser (citizens, buyers, officers)      Electron desktop app (users, officers)
+          |                                          |
+          +--------------------+---------------------+
+                               |  HTTPS, JSON, session cookie
+                               |  (one address: the frontend)
+                 +-------------v--------------+
+                 |  frontend/   Next.js :3000  |
+                 |  Pages (React)              |
+                 |  api-client.ts              |
+                 |  rewrite /api/* -&gt; API      |
+                 +-------------+--------------+
+                               |  HTTP /api/*, cookie forwarded
+                 +-------------v--------------+
+                 |  backend/   Express :4000   |
+                 |  Routes (thin, middleware)  |
+                 |  Feature services           |
+                 +------+---------------+------+
+                        |               |
+                 Prisma |               |  classify(image)
+                 +------v-----+  +------v----------------+
+                 | PostgreSQL |  | Classifier stub       |
+                 | (+ photos) |  | (AI plug-in point)    |
+                 +------------+  +-----------------------+</pre>
+<p><b>Layering rule:</b> page or component, then the API client (<code>frontend/src/lib/api-client.ts</code>), then an HTTP request to <code>/api</code> that Next.js rewrites to the Express API, then the Express route, then the feature service, then Prisma and the database. The frontend never imports Prisma or server code, and the backend never imports React. Routes are thin: middleware checks the session and role, the route validates input with a zod schema, calls one service function and returns JSON. All business rules and all database access live in the service files of the backend.</p>
+
+<h3>5.1 Technology stack</h3>
+<table>
+  <tr><th style="width:17%">Part</th><th style="width:22%">In the proposal</th><th style="width:28%">In the final build</th><th>Reason</th></tr>
+  <tr><td>Web front end</td><td>HTML, CSS, JavaScript</td><td>Next.js 16 (React, TypeScript), Tailwind CSS, recharts</td><td>Components, routing and type safety in one framework</td></tr>
+  <tr><td>Back end</td><td>Express.js</td><td>Express 5 with TypeScript, a separate REST API</td><td>As proposed; a clear client-server split, and the API can serve any client</td></tr>
+  <tr><td>Database</td><td>SQLite in the text, PostgreSQL in Figure 1</td><td>PostgreSQL with Prisma</td><td>Real transactions and concurrent writes; typed schema</td></tr>
+  <tr><td>Officer interface</td><td>Electron desktop app</td><td>Role-protected officer area in the web app, plus an Electron desktop app for all users</td><td>Same pages, API and database; no duplicated logic</td></tr>
+  <tr><td>AI classification</td><td>Flask with a pre-trained model</td><td>Stub with a defined interface</td><td>Out of the time available; the flow is ready for a model</td></tr>
+  <tr><td>Tools</td><td>Git, GitHub, Postman</td><td>Git, GitHub, scripted API smoke tests, <code>run.sh</code></td><td>Repeatable checks and a one-command start</td></tr>
+</table>
+
+<h3>5.2 Folder structure</h3>
+<pre>backend/                        Express REST API (port 4000)
+  prisma/schema.prisma          data model, single source of truth
+  prisma/migrations/            SQL migrations
+  prisma/seed.ts                demo data
+  scripts/smoke.mjs             end-to-end API checks
+  src/server.ts                 Express setup, routers, error handler
+  src/routes/&lt;feature&gt;.routes.ts  thin routers mounted under /api
+  src/features/&lt;feature&gt;/       service.ts, schema.ts, types.ts
+                                (auth, lots, orders, events, admin, classifier)
+  src/lib/                      db, auth (JWT + middleware), http (errors), constants
+frontend/                       Next.js interface (port 3000)
+  next.config.ts                rewrite /api/* to BACKEND_URL
+  src/app/(auth)/               login, register
+  src/app/(user)/               marketplace, lots, my-lots, my-orders, profile
+  src/app/officer/              dashboard, users, lots
+  src/features/&lt;feature&gt;/       components only
+  src/components/               shared UI and layout
+  src/lib/                      api-client, session, types, constants
+  desktop/                      Electron desktop app (starts the servers itself)
+run.sh                          one command: database, API, then frontend</pre>
+
+<h3>5.3 Two apps, one address: the proxy rewrite <span class="new">new</span></h3>
+<p>The browser only ever talks to the frontend (<code>http://localhost:3000</code>). <code>frontend/next.config.ts</code> rewrites every <code>/api/...</code> request to <code>${BACKEND_URL}/api/...</code> (by default <code>http://localhost:4000</code>). The frontend has no API code of its own; the rewrite is the whole connection.</p>
+<p><b>Why a rewrite and not direct calls to port 4000:</b></p>
+<ul>
+  <li>The session cookie stays on one origin, so there is no CORS preflight, no third-party-cookie blocking and no cookie-domain problem.</li>
+  <li>Photo URLs such as <code>/api/uploads/&lt;id&gt;</code> work in normal <code>&lt;img&gt;</code> tags.</li>
+  <li>The visitor only needs the frontend address; the API can sit on a private network.</li>
+</ul>
+<p><b>Cookie flow:</b></p>
+<ol>
+  <li>The login form posts to <code>/api/auth/login</code> on the frontend address.</li>
+  <li>Next.js forwards it to Express, which checks the password and answers with <code>Set-Cookie: ecowaste_session=&lt;JWT&gt;; HttpOnly; SameSite=Lax; Path=/</code> (plus <code>Secure</code> in production).</li>
+  <li>The browser saves the cookie for the frontend address, because that is where the answer came from.</li>
+  <li>Every later <code>/api</code> request and photo request carries the cookie; Next.js forwards it and Express verifies the JWT.</li>
+  <li>Server layouts cannot use the browser, so <code>getSession()</code> in <code>frontend/src/lib/session.ts</code> copies the incoming cookie and calls <code>GET ${BACKEND_URL}/api/me</code> directly.</li>
+</ol>
+
+<h3>5.4 What happens when a buyer places an order</h3>
+<ol>
+  <li>The buyer clicks Order on the lot page; the page calls <code>POST /api/orders</code> through the API client, on the frontend address.</li>
+  <li>The Next.js rewrite forwards the request, with the session cookie, to the Express API on port 4000.</li>
+  <li>The orders router runs the <code>requireAuth</code> middleware (anonymous users get 401) and validates the lot id with zod.</li>
+  <li>The orders service opens a database transaction.</li>
+  <li>It checks that the buyer is not the seller.</li>
+  <li>It changes the lot from AVAILABLE to RESERVED with a conditional update. If no row changed, another buyer got there first and the API answers 409.</li>
+  <li>It creates the PENDING order and writes an ORDER_PLACED event.</li>
+  <li>The transaction commits (or rolls back completely on any error); the JSON answer travels back through the rewrite and the page shows the new status.</li>
+</ol>
+
+<h2>6. Frontend architecture</h2>
+<ul>
+  <li>A separate Next.js app in <code>frontend/</code>: App Router with React and TypeScript; Tailwind CSS for styling; a small set of shared components (Button, Input, Select, Badge, Card, Toast, Table, Pagination) keeps every page consistent.</li>
+  <li>It is interface only: no database, no Prisma, no business rules and no API routes of its own. The enums are mirrored as text types in <code>frontend/src/lib/types.ts</code>.</li>
+  <li>Route groups: (auth) for login and register, (user) for the marketplace and personal pages, and officer for the admin area.</li>
+  <li>All data goes through one API client (<code>frontend/src/lib/api-client.ts</code>). It calls relative <code>/api</code> paths, sends the session cookie, reads the standard error format and redirects to login on a 401.</li>
+  <li>Access control in layouts: server layouts call <code>getSession()</code>, which asks the API who is logged in. The user layout redirects anonymous visitors to login; the officer layout redirects anyone who is not an officer. The API checks the role again on every call, so hiding a link is never the only protection.</li>
+  <li>Lot creation is two steps: upload a photo with preview, then confirm or choose the material and enter quantity, unit and location.</li>
+  <li>The officer dashboard draws charts with recharts (kilograms by material, lots by status, lots per day) from <code>/api/admin/stats</code>.</li>
+  <li>Every list has loading, empty and error states, and the layout works on a phone-width screen.</li>
+</ul>
+<table>
+  <tr><th style="width:30%">Page</th><th style="width:12%">Who</th><th>Purpose</th></tr>
+  <tr><td>/login, /register</td><td>Anyone</td><td>Authentication</td></tr>
+  <tr><td>/marketplace</td><td>User</td><td>Browse and filter available lots</td></tr>
+  <tr><td>/lots/[id]</td><td>User</td><td>Lot details, Order button, timeline</td></tr>
+  <tr><td>/lots/new</td><td>User</td><td>Two-step lot creation</td></tr>
+  <tr><td>/my-lots</td><td>User</td><td>Own lots, edit, remove</td></tr>
+  <tr><td>/my-orders</td><td>User</td><td>Orders placed and orders received; confirm handover, cancel</td></tr>
+  <tr><td>/profile</td><td>User</td><td>Edit name, change password</td></tr>
+  <tr><td>/officer/dashboard</td><td>Officer</td><td>Totals and charts</td></tr>
+  <tr><td>/officer/users</td><td>Officer</td><td>Search, activate, deactivate</td></tr>
+  <tr><td>/officer/lots</td><td>Officer</td><td>All lots, remove, open timeline</td></tr>
+</table>
+
+<h2>7. Backend architecture</h2>
+<p>The backend is a standalone Express 5 app written in TypeScript, in <code>backend/</code>, listening on port 4000. It owns every <code>/api</code> route, all business rules, the database and the uploaded photos. Each request passes through CORS (only <code>FRONTEND_ORIGIN</code>, with credentials), the JSON body parser and the cookie parser, then the feature router, and finally one error handler. Unknown <code>/api</code> paths get a JSON 404.</p>
+
+<h3>7.1 Main endpoints</h3>
+<table>
+  <tr><th style="width:12%">Area</th><th style="width:47%">Endpoint</th><th>Purpose</th></tr>
+  <tr><td>Auth</td><td>POST /api/auth/register, /login, /logout</td><td>Create account, start and end a session</td></tr>
+  <tr><td>Profile</td><td>GET, PATCH /api/me</td><td>Read and update own profile, change password</td></tr>
+  <tr><td>Photos</td><td>POST /api/classify, GET /api/uploads/:id</td><td>Upload a photo and get a label suggestion; serve the photo</td></tr>
+  <tr><td>Lots</td><td>POST /api/lots, GET /api/lots, GET /api/lots/:id, GET /api/lots/mine, PATCH and DELETE /api/lots/:id</td><td>Create, search with filters and pagination, read, list own, edit, remove</td></tr>
+  <tr><td>Orders</td><td>POST /api/orders, GET /api/orders/mine, PATCH /api/orders/:id/confirm-handover, PATCH /api/orders/:id/cancel</td><td>Place, list, complete, cancel</td></tr>
+  <tr><td>Timeline</td><td>GET /api/lots/:id/timeline</td><td>History of one lot</td></tr>
+  <tr><td>Admin</td><td>GET /api/admin/stats, GET and PATCH /api/admin/users, GET /api/admin/lots, PATCH /api/admin/lots/:id/remove, GET /api/officer/stats</td><td>Dashboard totals, user management, lot moderation</td></tr>
+  <tr><td>Health</td><td>GET /api/health</td><td>Check that the API is running</td></tr>
+</table>
+
+<h3>7.2 Authentication and authorisation</h3>
+<p>Passwords are hashed with bcrypt and never stored in plain text. Login creates a signed JWT (using the jose library) that is stored in the <code>ecowaste_session</code> cookie: httpOnly, so JavaScript in the page cannot read it; SameSite=Lax; Secure in production; and it expires after one day. <code>requireAuth</code> and <code>requireRole(OFFICER)</code> are Express middleware: they verify the cookie, attach the session to the request, and answer 401 or 403. Deactivated users cannot log in. Ownership rules (only the seller can edit a lot or confirm its handover) are checked inside the services. In production the API refuses to start without <code>JWT_SECRET</code>.</p>
+
+<h3>7.3 Validation and errors</h3>
+<p>Every endpoint validates its input with a zod schema. Each route handler is wrapped in <code>asyncHandler</code>, which passes any error to one error middleware. That middleware turns errors into one JSON format, <code>{ error: message }</code>, with the correct status: 400 invalid input (zod or upload errors), 401 not logged in, 403 not allowed, 404 not found, 409 conflict, and 500 for anything unexpected.</p>
+
+<h3>7.4 Transactions and concurrency</h3>
+<p>Every lot state change and its history event are written in one transaction, so they succeed or fail together. Double ordering is prevented by a conditional update from AVAILABLE to RESERVED: only one request can change that row, and the other receives 409.</p>
+
+<h3>7.5 File upload</h3>
+<p>multer reads the upload into memory. Only JPG, PNG and WebP images up to 4 MB are accepted. The bytes are stored in a <code>Photo</code> row in PostgreSQL with a generated id; the original file name is never used. <code>GET /api/uploads/:id</code> accepts only letters and digits as the id, so path traversal is impossible, and returns the image with its stored content type. Keeping photos in the database means the API needs no local disk, so it also runs on serverless or read-only hosts.</p>
+
+<h3>7.6 AI classification: stub with a plug-in point</h3>
+<p>The function <code>classify(imagePath)</code> in <code>backend/src/features/classifier/service.ts</code> returns <code>{ label: null, confidence: 0, stub: true }</code>. The rest of the system already stores the AI suggestion (aiLabel, aiConfidence) and the confirmed material, and records whether the user confirmed the suggestion, corrected it or set the label manually. Plugging in a real model, for example a Flask service with a pre-trained MobileNet fine-tuned on a waste dataset such as TrashNet, changes only this one function.</p>
+
+<h2>8. Database architecture</h2>
+<p>The database is PostgreSQL, accessed through Prisma, and only the backend talks to it. The file <code>backend/prisma/schema.prisma</code> is the single source of truth and migrations create the tables.</p>
+
+<h3>8.1 Tables</h3>
+<table>
+  <tr><th style="width:13%">Table</th><th style="width:43%">Key columns</th><th>Notes</th></tr>
+  <tr><td>User</td><td>id, name, email (unique), passwordHash, role, isActive, createdAt</td><td>role is USER or OFFICER; isActive allows deactivation without deleting</td></tr>
+  <tr><td>Lot</td><td>id, sellerId, material, quantity, unit, location, photoPath, aiLabel, aiConfidence, status, createdAt, updatedAt</td><td>material is the confirmed label; aiLabel is the suggestion and may be empty; photoPath is <code>/api/uploads/&lt;id&gt;</code></td></tr>
+  <tr><td>Order</td><td>id, lotId, buyerId, status, createdAt, completedAt</td><td>One order covers a whole lot</td></tr>
+  <tr><td>LotEvent</td><td>id, lotId, type, actorId, note, createdAt</td><td>Append-only history log</td></tr>
+  <tr><td>Photo</td><td>id, data (bytes), mimeType, createdAt</td><td>Uploaded image bytes; the lot points to it through photoPath</td></tr>
+</table>
+
+<h3>8.2 Relationships</h3>
+<pre>User 1 ---- N Lot        (seller)
+User 1 ---- N Order      (buyer)
+Lot  1 ---- N Order      (only one PENDING at a time)
+Lot  1 ---- N LotEvent
+User 1 ---- N LotEvent   (actor)
+Photo  &lt;--- Lot.photoPath  (by URL, no foreign key)</pre>
+
+<h3>8.3 Enumerations</h3>
+<ul>
+  <li><b>Role:</b> USER, OFFICER</li>
+  <li><b>Material:</b> PLASTIC, PAPER, CARDBOARD, METAL, GLASS, OTHER</li>
+  <li><b>LotStatus:</b> AVAILABLE, RESERVED, SOLD, REMOVED</li>
+  <li><b>OrderStatus:</b> PENDING, COMPLETED, CANCELLED</li>
+  <li><b>EventType:</b> LOT_CREATED, LABEL_CONFIRMED, LABEL_CORRECTED, LABEL_SET_MANUALLY, LOT_UPDATED, LOT_REMOVED, ORDER_PLACED, HANDOVER_CONFIRMED, ORDER_CANCELLED</li>
+</ul>
+<p>The enums are defined only in the Prisma schema. The frontend cannot import Prisma, so it repeats them as text types in <code>frontend/src/lib/types.ts</code>.</p>
+
+<h3>8.4 Design decisions</h3>
+<ul>
+  <li><b>Enums</b> for materials and statuses, so the database rejects invalid values.</li>
+  <li><b>aiLabel and material are separate columns</b>, so the system keeps what the AI suggested and what the human decided. This also makes it possible to measure model accuracy later.</li>
+  <li><b>Soft removal:</b> removed lots get the status REMOVED instead of being deleted, so their history stays intact.</li>
+  <li><b>LotEvent is append-only:</b> there is no update or delete endpoint, and each event is written in the same transaction as the change it describes.</li>
+  <li><b>Whole-lot orders</b> avoid partial quantity logic and keep the rules simple.</li>
+  <li><b>Indexes</b> on Lot.material, Lot.status, Order.lotId and LotEvent.lotId support the marketplace filters and the timeline.</li>
+  <li><b>Photos in the database:</b> the API has no file-system dependency and backups include the images.</li>
+  <li><b>Normalisation:</b> no repeated data; for example the seller name is joined from User, not copied into Lot.</li>
+</ul>
+
+<h2>9. Core workflows</h2>
+<table>
+  <tr><th style="width:14%">Action</th><th style="width:18%">Who</th><th style="width:15%">Order becomes</th><th style="width:15%">Lot becomes</th><th>Event logged</th></tr>
+  <tr><td>Place order</td><td>Buyer (not the seller)</td><td>PENDING</td><td>RESERVED</td><td>ORDER_PLACED</td></tr>
+  <tr><td>Confirm handover</td><td>Seller of the lot</td><td>COMPLETED</td><td>SOLD</td><td>HANDOVER_CONFIRMED</td></tr>
+  <tr><td>Cancel pending order</td><td>Seller or buyer</td><td>CANCELLED</td><td>AVAILABLE</td><td>ORDER_CANCELLED</td></tr>
+  <tr><td>Remove lot</td><td>Seller (AVAILABLE only) or officer (not SOLD)</td><td>none</td><td>REMOVED</td><td>LOT_REMOVED</td></tr>
+</table>
+<p><b>Lot life cycle:</b> AVAILABLE to RESERVED when an order is placed; RESERVED to SOLD when the handover is confirmed; RESERVED back to AVAILABLE when the order is cancelled; AVAILABLE to REMOVED when the lot is withdrawn. A SOLD lot is final.</p>
+<p><b>Label flow:</b> the user uploads a photo, the system returns a suggestion (currently empty), the user confirms or chooses the material, and the event LABEL_CONFIRMED, LABEL_CORRECTED or LABEL_SET_MANUALLY is recorded.</p>
+
+<h2>10. Security</h2>
+<ul>
+  <li>Passwords hashed with bcrypt; the session token lives in an httpOnly, SameSite=Lax cookie, with the Secure flag in production.</li>
+  <li>Role checks in the API for every protected route (Express middleware) and again in the frontend layouts; deactivated users are blocked.</li>
+  <li>The browser talks only to the frontend address; the API is reached through the rewrite. CORS on the API allows only <code>FRONTEND_ORIGIN</code>.</li>
+  <li>Input validation with zod; database access only through Prisma, which uses parameterised queries, so SQL injection is not possible through normal use.</li>
+  <li>React escapes output by default, which protects against cross-site scripting.</li>
+  <li>Upload limits on type and size, generated photo ids, a strict id check when serving, and <code>X-Content-Type-Options: nosniff</code>.</li>
+  <li>Secrets are kept in <code>backend/.env</code> and <code>frontend/.env</code>, which are not committed. The API will not start in production without <code>JWT_SECRET</code>.</li>
+  <li>Known limits of a prototype: no rate limiting, no email verification, no password reset, and no audit of officer logins.</li>
+</ul>
+
+<h2>11. Testing</h2>
+<ul>
+  <li><b>Scripted end-to-end check:</b> <code>npm run smoke</code> (in <code>backend/</code> or from the root) calls the running API on port 4000 directly. It runs one section per feature (health, auth, lots, marketplace, orders, timeline, admin) and prints PASS or FAIL for each check; all 145 checks passed after the API was split out.</li>
+  <li><b>Negative cases:</b> wrong role returns 403, double ordering returns 409, ordering your own lot is refused, invalid input returns 400, a missing session returns 401.</li>
+  <li><b>Static checks, per app:</b> frontend: TypeScript type check, lint and a production build; backend: TypeScript type check.</li>
+  <li><b>Manual walkthrough</b> of the full workflow in the browser on port 3000 (through the rewrite) using the seeded demo accounts.</li>
+</ul>
+
+<h2>12. Differences from the proposal, and future work</h2>
+<table>
+  <tr><th style="width:27%">Proposal</th><th style="width:33%">Delivered</th><th>Honest explanation</th></tr>
+  <tr><td>Electron desktop app for officers</td><td>Officer area in the web app, plus an Electron desktop app (<code>frontend/desktop</code>) for users and officers, with an officer mode</td><td>Same pages, API and database; the desktop app loads the frontend (and starts the servers if needed), so no logic is duplicated</td></tr>
+  <tr><td>Express.js API</td><td>Express.js API, as a separate app next to a Next.js frontend</td><td>As proposed. We first built one Next.js app to move fast, then moved the API into Express without changing any endpoint</td></tr>
+  <tr><td>HTML, CSS, JavaScript front end</td><td>Next.js (React, TypeScript) with Tailwind CSS</td><td>Components, routing and type safety</td></tr>
+  <tr><td>SQLite (text)</td><td>PostgreSQL (also shown in Figure 1)</td><td>Better transactions and concurrency</td></tr>
+  <tr><td>Flask AI service with a pre-trained model</td><td>Stub plus complete confirm or correct flow</td><td>The model was not built in the time available; the interface is ready</td></tr>
+</table>
+<p><b>Future work:</b> a real classification model, notifications, pickup requests and collector routing, ratings, Bangla and English interface, online payment, rate limiting and email verification, automated unit tests, and a public deployment of both apps.</p>
+
+<h2>13. Five-minute demo script</h2>
+<ol>
+  <li>Start everything with <code>./run.sh</code> (or start the backend, then the frontend). Show <code>localhost:4000/api/health</code> and the app on <code>localhost:3000</code>: two apps.</li>
+  <li>Register a new user and log in (shows validation and the role-aware navigation).</li>
+  <li>Create a lot: upload a photo, choose the material, enter quantity and location.</li>
+  <li>Open the marketplace as a second user; search and filter, then open the lot. Open the browser's Network tab: every request goes to <code>localhost:3000/api</code>, and the rewrite passes it to the API.</li>
+  <li>Place an order; show that the lot is now RESERVED.</li>
+  <li>Log in as the seller, open My orders, confirm the handover; the lot becomes SOLD.</li>
+  <li>Open the lot timeline and walk through every recorded event.</li>
+  <li>Log in as the officer: show dashboard totals, deactivate a user, remove a lot. Then show the same flow in the desktop app (<code>cd frontend/desktop &amp;&amp; npm start</code>) and its Officer menu.</li>
+  <li>Try an unauthorised action (a normal user opening the officer dashboard) to show access control.</li>
+  <li>End by showing the classifier stub file and explain how a model plugs in.</li>
+</ol>
+
+<h2>14. Viva questions and answers</h2>
+<p>Tip: answer in three or four sentences, then stop and offer to show it in the code or in the running app. If you do not know something, say what you do know and where in the code it lives.</p>
+
+<div class="qa">
+<h4>A. Project and requirements</h4>
+<p><b>Q1. What problem does EcoWaste solve?</b><br>Recyclable waste is collected mixed or dumped because households, recyclers and municipalities are not connected, and nobody has a record of where material goes. EcoWaste lets people list recyclable lots, lets buyers find and order them, records the history of each lot, and gives officers totals to monitor how much is diverted.</p>
+<p><b>Q2. Who are the users and what can each do?</b><br>Two roles. A USER can sell and buy: create lots, browse, order, confirm handover on their own lots. An OFFICER administers: sees dashboard totals, manages users, moderates lots. The API enforces the role on every protected route.</p>
+<p><b>Q3. Which requirements did you implement and which did you leave out?</b> All Must-have modules: FR01 and FR02, FR03, FR04 and FR09 (with the AI suggestion stubbed), FR10 to FR14, FR17 to FR19, plus the Should-have dashboard FR20. The proposal itself lists FR05 to FR08, FR15, FR16 and FR21 to FR26 (pickups, routing, ratings, notifications, bilingual interface) as out of scope.</p>
+<p><b>Q4. Is the AI classification implemented?</b><br>The complete flow is: upload a photo, receive a suggestion, the user confirms or corrects it, and both the suggestion and the final material are stored and logged. The suggestion engine itself returns an empty result, because we did not integrate a trained model in the time available. It sits behind one function, classify(), so a model can be added without touching the rest. We prefer to say this clearly rather than fake predictions.</p>
+<p><b>Q5. How would you add the real model?</b><br>Fine-tune a pre-trained MobileNet on a waste dataset such as TrashNet (glass, paper, cardboard, plastic, metal, trash), serve it from a small Python Flask service, and make classify() in the backend call that service and map the result to our Material values. The manual override stays, because no model is always right.</p>
+<p><b>Q6. Why is there no payment feature?</b><br>The proposal defines payments as out of scope: money is exchanged outside the system. Real payments bring legal, security and compliance work that does not fit a course prototype, which focuses on connecting sellers and buyers and on traceability.</p>
+<p><b>Q7. How is this different from Facebook Marketplace or OLX?</b> It is built for recyclable material: lots have a material type, quantity and location, orders cover a whole lot with a handover step, every lot has a recorded history, and municipal officers get a dashboard and moderation tools. General marketplaces have none of this.</p>
+<p><b>Q8. Why did you prioritise with MoSCoW?</b><br>So the core flow (list, find, order, hand over, trace) is guaranteed to work first, and the dashboard is added only after the Must-have features.</p>
+
+<h4>B. Architecture</h4>
+<p><b>Q9. Explain your architecture in 30 seconds.</b> Two applications. A Next.js frontend renders the React pages and calls <code>/api</code> through a single API client. Next.js rewrites those calls to a standalone Express REST API. There, each route is thin and calls a feature service, which holds the business rules and talks to PostgreSQL through Prisma. Photos are stored in the database, and the classifier is a stub with a defined interface.</p>
+<p><b>Q10. Why a separate Express backend and a Next.js frontend?</b> The proposal specified Express, and a separate API gives a clean client-server boundary: the interface cannot touch the database by accident, each app is built, checked and deployed on its own, and the same API serves the web pages, the Electron desktop app and any future mobile app. We started with one Next.js app to move fast, then extracted the API into Express without changing a single endpoint.</p>
+<p><b>Q11. Why does the frontend proxy /api instead of calling port 4000 directly?</b> <span class="new">new</span> The session cookie is httpOnly. If the browser called the API on another origin we would need CORS with credentials, preflight requests and cross-site cookie settings that browsers increasingly block. With the rewrite, every request is same-origin, the cookie just works, photo URLs are simple relative paths, and the visitor never needs to know where the API runs.</p>
+<p><b>Q12. How does the login cookie work across two apps?</b> <span class="new">new</span> The browser posts the login to the frontend, Next.js forwards it to Express, and Express answers with Set-Cookie. Because the answer came through the frontend address, the browser stores the cookie for that address and sends it with every later <code>/api</code> request, which Next.js forwards. For pages rendered on the server, <code>getSession()</code> copies the incoming cookie into a direct call to <code>/api/me</code>.</p>
+<p><b>Q13. What is your layering rule and why?</b><br>Page, API client, HTTP <code>/api</code> through the rewrite, Express route, feature service, Prisma. The frontend never imports Prisma or server code, and the backend never imports React. Routes only check access and validate input, and services hold every rule and query. This keeps rules in one place, makes each layer testable, and lets any developer find code quickly.</p>
+<p><b>Q14. Where is the business logic?</b> In <code>backend/src/features/&lt;feature&gt;/service.ts</code>. For example the order rules (one pending order per lot, buyer cannot be seller, status changes) are in the orders service, not in the route or the page. The frontend has no business rules.</p>
+<p><b>Q15. What happened to the Electron desktop app?</b> It is in <code>frontend/desktop</code>. It is a desktop version of the whole application for users and officers, with its own menus (Go, Officer, View, Help) and an officer mode that opens on the dashboard. It loads the Next.js frontend in an Electron window, so it uses the same login, API and database and duplicates no logic. If the servers are not running it starts the backend and then the frontend itself, shows progress, and stops them when it quits. The page runs sandboxed without Node.js, and links to other sites open in the normal browser.</p>
+<p><b>Q16. Is this a microservice architecture?</b> No. It is a classic client-server split: one interface app and one API app, with one database. That is simpler to build, test and deploy than microservices. The feature folders inside the API would make it possible to split services later if the system grew.</p>
+<p><b>Q17. What happens if the backend is down?</b> <span class="new">new</span> The frontend still loads, but every API call fails: the API client shows an error message, and <code>getSession()</code> returns no user, so protected pages redirect to login. That is why the backend is started first; <code>run.sh</code> waits for <code>/api/health</code> before starting the frontend.</p>
+<p><b>Q18. Why a REST API?</b> It is simple, stateless, easy to test with curl or Postman, and it fits the proposal. Every screen uses the same endpoints, so the Electron desktop app already reuses them and a future mobile client could too.</p>
+
+<h4>C. Frontend</h4>
+<p><b>Q19. How does the front end talk to the back end?</b> Through one wrapper, <code>frontend/src/lib/api-client.ts</code>. It calls relative <code>/api</code> paths with fetch, sends the session cookie, parses the standard <code>{ error }</code> format and redirects to login when the API answers 401. Next.js forwards those paths to the Express API.</p>
+<p><b>Q20. How do you protect pages by role?</b> Server layouts call <code>getSession()</code>, which asks <code>GET /api/me</code> who is logged in: the user area redirects anonymous visitors, the officer area redirects anyone who is not an officer. That only improves the experience. The real protection is the role middleware inside the API.</p>
+<p><b>Q21. What is the difference between server and client components?</b> Server components render on the server and are used here for layouts, the navigation bar and session checks; they call the API directly at <code>BACKEND_URL</code> with the forwarded cookie. Client components run in the browser and are used where the page needs interaction, such as filters, forms and buttons; they call <code>/api</code> through the rewrite.</p>
+<p><b>Q22. How do you handle loading, empty and error states?</b> Each list shows a loading message while fetching, an empty-state message when there are no results, and a toast with the server's error message when a request fails.</p>
+<p><b>Q23. How do photo upload and preview work?</b> The page shows a preview of the chosen file in the browser, then sends it as multipart form data to <code>/api/classify</code>. The API (multer) checks type and size, stores the bytes as a Photo row, and returns the photo path <code>/api/uploads/&lt;id&gt;</code> and the suggestion.</p>
+<p><b>Q24. How is the interface kept consistent and responsive?</b> Tailwind CSS plus a shared set of components (Button, Input, Badge, Card, Table, Pagination, Toast), and flexible grid layouts that adapt to narrow screens.</p>
+
+<h4>D. Backend</h4>
+<p><b>Q25. How does authentication work?</b> On login the API checks the bcrypt hash, then issues a signed JWT in an httpOnly cookie that expires in one day. Protected routers use the <code>requireAuth</code> Express middleware to verify the token, and <code>requireRole</code> where a role is needed.</p>
+<p><b>Q26. Why a cookie and not localStorage?</b> An httpOnly cookie cannot be read by JavaScript, so a cross-site scripting bug cannot steal the token. localStorage is readable by any script on the page.</p>
+<p><b>Q27. How are passwords stored?</b> Only as bcrypt hashes with a salt. The original password cannot be recovered from the hash, and login compares the hash of the typed password.</p>
+<p><b>Q28. How do you validate input and handle errors?</b> Every endpoint parses its body or query with a zod schema (types, ranges, allowed material values, quantity above zero). Handlers are wrapped in <code>asyncHandler</code>, and one error middleware turns any error into <code>{ error }</code> with the right status, so invalid input returns 400 with a clear message before any business logic runs.</p>
+<p><b>Q29. How do you stop two buyers from ordering the same lot?</b> Inside a transaction the lot is updated from AVAILABLE to RESERVED with a conditional update. Only one request can change the row; the second finds nothing to update and receives 409 Conflict.</p>
+<p><b>Q30. What is a transaction and where do you use it?</b> A group of database operations that succeed or fail together. Every lot state change (create, order, handover, cancel, remove) and its history event run in one transaction, so a lot can never be reserved without an order or an event.</p>
+<p><b>Q31. How do you secure file uploads?</b> Only JPG, PNG and WebP, maximum 4 MB. The bytes go into the database under a generated id, the original name is never used, and the serving route accepts only letter-and-digit ids, so path traversal is impossible.</p>
+<p><b>Q32. How do search, filter and pagination work?</b> The marketplace endpoint takes query parameters: material, location (case-insensitive contains), free text, sort (newest or quantity), page and limit. It returns the items, the total count and the number of pages, so the page can show pagination.</p>
+<p><b>Q33. Which HTTP status codes do you use?</b> 200 and 201 for success, 400 invalid input, 401 not logged in, 403 not allowed (wrong role or not the owner), 404 not found, 409 conflict (for example a lot that is already reserved), 500 unexpected error.</p>
+
+<h4>E. Database</h4>
+<p><b>Q34. Why PostgreSQL? Your text says SQLite but Figure 1 shows PostgreSQL.</b> The figure shows the intended final choice, and the text was written earlier. PostgreSQL gives real transactions, safe concurrent writes and strong constraints, which the ordering rules need. SQLite would also have worked for a single-user demo, but it is weaker with concurrent users.</p>
+<p><b>Q35. Explain your tables and relationships.</b> User has many Lots (as seller), many Orders (as buyer) and many LotEvents (as actor). A Lot has many Orders over time (only one pending at a time) and many LotEvents. These are one-to-many relations with foreign keys. Photo stores uploaded images; a lot refers to its photo by URL.</p>
+<p><b>Q36. Why a separate LotEvent table? Is it a blockchain?</b> No. It is an append-only history table: events are only inserted, never updated or deleted through the application. That gives traceability and a timeline at low cost. It is not tamper-proof; a real blockchain or hash-chained records were out of scope because of cost and complexity.</p>
+<p><b>Q37. Why do you store aiLabel and material separately?</b> aiLabel is what the system suggested and material is what the human confirmed. Keeping both records corrections and allows model accuracy to be measured later.</p>
+<p><b>Q38. Why soft removal with a REMOVED status?</b> Deleting a lot would erase its history. A status keeps events and orders intact for traceability and for officers.</p>
+<p><b>Q39. Which indexes did you add and why?</b> Lot.material and Lot.status (marketplace filters), Order.lotId and LotEvent.lotId (finding a lot's orders and timeline quickly). Primary keys and the unique email index come by default.</p>
+<p><b>Q40. Is the schema normalised?</b> Yes, roughly third normal form: each fact is stored once, and names are joined through foreign keys instead of copied.</p>
+<p><b>Q41. What is Prisma and why use it instead of raw SQL?</b> Prisma is an ORM with a typed schema file, migrations and a generated client. It prevents SQL injection by using parameterised queries and catches type errors at build time. The trade-off is less control than hand-written SQL, which can still be used where needed. Only the backend uses it.</p>
+<p><b>Q42. How would the system scale?</b> Indexes and pagination are already used, and the frontend and the API can now be scaled separately. Next steps are connection pooling, read replicas, object storage for photos and caching of dashboard totals.</p>
+
+<h4>F. Security, deployment and testing</h4>
+<p><b>Q43. How do you prevent SQL injection, XSS and CSRF?</b> SQL injection: all queries go through Prisma, which parameterises them. XSS: React escapes output by default and the token cookie is httpOnly. CSRF: the cookie is SameSite=Lax, the API accepts JSON, and CORS allows only the frontend origin; an anti-CSRF token would be the next step.</p>
+<p><b>Q44. How is role-based access enforced?</b> In the API, through the <code>requireRole</code> middleware on every protected router, and in services through ownership checks. The interface also hides links and the layouts redirect, but that is only for usability.</p>
+<p><b>Q45. What if a session token is stolen?</b> It is httpOnly, expires after one day and only travels over HTTPS in production (Secure flag). A future improvement is server-side session revocation.</p>
+<p><b>Q46. How would you deploy the two apps?</b> <span class="new">new</span> Separately. The API goes to a Node host with <code>DATABASE_URL</code>, <code>JWT_SECRET</code>, <code>NODE_ENV=production</code> and <code>FRONTEND_ORIGIN</code> set; migrations run with <code>prisma migrate deploy</code>. The frontend gets <code>BACKEND_URL</code> before it is built, because Next.js bakes the rewrite into the build. Both must use HTTPS, because in production the cookie is Secure.</p>
+<p><b>Q47. How did you test the system?</b> A scripted end-to-end check of the API (<code>npm run smoke</code>) with one section per feature, negative tests for access and conflicts, type checking and linting for each app, a production build of the frontend, and a manual walkthrough through the frontend with seeded accounts.</p>
+<p><b>Q48. Which edge cases did you test?</b> Ordering your own lot, double ordering, ordering a reserved or sold lot, wrong role on admin routes, invalid quantity, oversized or wrong-type uploads, cancelling restores the lot, and a deactivated user logging in.</p>
+
+<h4>G. Process and team</h4>
+<p><b>Q49. Did you use AI tools to build this?</b> Answer truthfully. If you did, say so and show that you understand the result, for example: we wrote the requirements, the architecture rules and the domain rules, used AI coding assistants to generate the code task by task, then ran, reviewed and tested every feature, and I can walk through any file. Do not claim work you cannot explain.</p>
+<p><b>Q50. What did each team member do?</b> State the roles from the proposal (leader and coordinator, front end, back end, desktop and database, QA and traceability), then say honestly what you personally did and what you can explain in detail.</p>
+<p><b>Q51. What was the biggest technical challenge?</b> Good answers: preventing two buyers from ordering the same lot (solved with a conditional update inside a transaction), keeping lot status, orders and history consistent (one transaction per change), splitting one app into a frontend and an API without breaking the login cookie (solved with the proxy rewrite), and delivering the full scope in limited time (strict priorities and a stub for the AI part).</p>
+<p><b>Q52. What would you do with more time?</b> A real classification model, notifications, pickup requests and routing, ratings, Bangla and English interface, rate limiting, email verification and password reset, automated unit tests, and a public deployment of both apps.</p>
+<p><b>Q53. What did you learn?</b> Designing a layered architecture and separating client and server, modelling a workflow as state changes with transactions, role-based security, and the value of writing the rules down before writing code.</p>
+</div>
+
+<h2>15. Check before the viva</h2>
+<p>This version of the guide was checked against the code after the split into two apps. The facts to know:</p>
+<ul>
+  <li><b>Photo storage:</b> photos are stored in the database (Photo table), not on disk; maximum 4 MB. Be ready to explain why: no file-system dependency, works on serverless hosts.</li>
+  <li><b>Cookie flags:</b> in <code>backend/src/lib/auth.ts</code>: httpOnly, SameSite=Lax, Secure only in production, one-day expiry, cookie name <code>ecowaste_session</code>.</li>
+  <li><b>Proxy rewrite:</b> <code>frontend/next.config.ts</code>; be able to show the Network tab with every request going to port 3000.</li>
+  <li><b>Electron:</b> the desktop app is in <code>frontend/desktop</code> (<code>npm install</code> once, then <code>npm start</code>, or <code>npm run start:officer</code>). It starts the servers itself if they are not running; PostgreSQL must be running.</li>
+  <li><b>Files to open and understand before the viva:</b> <code>backend/prisma/schema.prisma</code>, <code>backend/src/server.ts</code>, <code>backend/src/routes/orders.routes.ts</code>, <code>backend/src/features/orders/service.ts</code>, <code>backend/src/features/events/service.ts</code>, <code>backend/src/features/classifier/service.ts</code>, <code>backend/src/lib/auth.ts</code>, <code>backend/src/lib/http.ts</code>, <code>frontend/next.config.ts</code>, <code>frontend/src/lib/api-client.ts</code>, <code>frontend/src/lib/session.ts</code>, and <code>backend/prisma/seed.ts</code>.</li>
+  <li><b>Demo readiness:</b> database running and seeded, both apps started (<code>./run.sh</code>), <code>npm run smoke</code> passing, demo accounts written down (<code>officer@ecowaste.test / Officer123!</code>, <code>user1@ecowaste.test</code> and <code>user2@ecowaste.test / User1234!</code>), both users already logged in in separate browser profiles.</li>
+  <li><b>Backup plan:</b> keep screenshots or a short screen recording of the full flow in case the network or database fails during the viva.</li>
+  <li><b>Public site:</b> change the demo officer password if the site is online.</li>
+</ul>
+
+</body>
+</html>

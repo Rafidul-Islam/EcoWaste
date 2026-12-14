@@ -43,7 +43,7 @@ frontend/src/features/<feature>/ components/ only
 frontend/src/components/ui/      shared primitives (Button, Input, Select, Badge, Card, Toast, Table, Pagination)
 frontend/src/components/layout/  Navbar, OfficerSidebar
 frontend/src/lib/                api-client.ts, session.ts, types.ts, constants.ts
-frontend/desktop/                optional Electron officer console (loads :3000)
+frontend/desktop/                Electron desktop app (main.js, servers.js, status.html): loads the frontend, auto-starts local servers; no UI/business logic
 docs/RUNNING.md                  step-by-step setup and run guide
 
 ## Conventions
