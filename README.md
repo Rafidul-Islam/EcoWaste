@@ -101,6 +101,23 @@ every `/api/*` request through the frontend fails.
 Health checks: <http://localhost:4000/api/health> (direct) and
 <http://localhost:3000/api/health> (through the rewrite).
 
+### One command: `run.sh`
+
+From the repo root (Git Bash on Windows, or any bash on macOS/Linux):
+
+```bash
+./run.sh              # dev mode with hot reload
+./run.sh --prod       # production builds (build + start)
+./run.sh --no-seed    # skip the demo seed
+./run.sh --no-docker  # use the database in backend/.env instead of Docker
+```
+
+It checks Node 22+, creates missing `.env` files from the examples, starts (or
+creates) the `ecowaste-db` Docker container when Docker is installed, checks that
+`DATABASE_URL` is reachable, installs missing dependencies, runs
+`prisma migrate deploy` and the idempotent seed, then starts the backend, waits
+for `/api/health`, and starts the frontend. Ctrl+C stops both apps.
+
 ### Shortcut: both apps from the root
 
 The root `package.json` holds two convenience scripts. It needs its own install

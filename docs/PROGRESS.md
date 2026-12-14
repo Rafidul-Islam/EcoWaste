@@ -41,6 +41,15 @@ apps, and the docs and root scripts describe that layout.
 - Root `package.json` adds two convenience scripts: `npm run dev` (both apps via
   `concurrently`) and `npm run smoke` (delegates to the backend).
 
+- Root `run.sh` (bash, Git Bash on Windows) runs everything in one command:
+  `.env` files, Docker `ecowaste-db` (if Docker exists) or a reachability check
+  of `DATABASE_URL`, missing installs, `prisma migrate deploy`, seed, backend,
+  wait for `/api/health`, frontend. `--prod`, `--no-seed`, `--no-docker`.
+  Ctrl+C kills both process trees (`taskkill /T` on Windows).
+  `.gitattributes` keeps `*.sh` on LF so bash can run it after a Windows
+  checkout. Verified up to the database check here (no PostgreSQL/Docker on
+  this machine); start/stop of background servers tested separately.
+
 Root install is separate: `npm install` at the root installs only
 `concurrently`; `backend/` and `frontend/` still install their own packages.
 
