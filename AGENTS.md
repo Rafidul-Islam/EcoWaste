@@ -22,7 +22,10 @@ Page/Component -> frontend/src/lib/api-client.ts -> HTTP /api (Next rewrite) -> 
 - API route protection uses requireAuth/requireRole Express middleware. Frontend server layouts call getSession() from frontend/src/lib/session.ts (GET /api/me with the forwarded Cookie header) to redirect. Do NOT use Next middleware.
 
 ## Folder map (fixed names, do not invent new ones)
+package.json (root)              convenience only: `npm run dev` (both apps via concurrently), `npm run smoke`
+backend/.env.example             DATABASE_URL, DIRECT_URL, JWT_SECRET, PORT, FRONTEND_ORIGIN, NODE_ENV
 backend/prisma/schema.prisma     data model, single source of truth
+backend/prisma/migrations/       committed SQL migrations
 backend/prisma/seed.ts           demo data
 backend/scripts/smoke.mjs        API end-to-end check, one function per feature
 backend/src/server.ts            Express setup, routers, /api/health, listen

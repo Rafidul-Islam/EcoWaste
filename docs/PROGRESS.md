@@ -25,15 +25,19 @@ apps, and the docs and root scripts describe that layout.
   service -> Prisma`. It forbids Prisma/server imports in the frontend and
   React imports in the backend, and the Definition of Done runs the checks for
   whichever app changed.
-- `docs/ARCHITECTURE.md` has a dedicated "Proxy rewrite and cookie flow"
+- `docs/ARCHITECTURE.md` has a request-flow diagram (browser → Next rewrite →
+  Express middleware/routes → service → Prisma → PostgreSQL) and a dedicated
+  "Proxy rewrite and cookie flow"
   section: why the rewrite exists, how `Set-Cookie` becomes a frontend-origin
   cookie, how `getSession()` forwards the cookie for server layouts, and the
   production `BACKEND_URL` / `FRONTEND_ORIGIN` / `Secure` notes.
 - `docs/API.md` keeps `http://localhost:4000` as the base URL and documents
   that browser calls go through the frontend rewrite.
 - `README.md` is the run book: prerequisites, the Docker database command, env
-  vars per app, backend-then-frontend startup, demo accounts, smoke tests, and
-  production notes.
+  var tables per app, backend-then-frontend startup, demo accounts, a smoke
+  test section (`API_URL` override), and production notes (`BACKEND_URL` at
+  frontend build time; `FRONTEND_ORIGIN`, `NODE_ENV=production`, `JWT_SECRET`
+  and the cookie attributes on the backend host).
 - Root `package.json` adds two convenience scripts: `npm run dev` (both apps via
   `concurrently`) and `npm run smoke` (delegates to the backend).
 

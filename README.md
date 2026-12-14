@@ -5,89 +5,112 @@ Users list whole lots of recyclable material; other users reserve and collect
 them. Officers get a small admin area to monitor the platform and manage users
 and lots.
 
-## Stack
+## How it fits together
 
 Two apps in one repo:
 
+- **Backend** — `backend/`, a standalone Express 5 + TypeScript REST API on
+  port 4000 with PostgreSQL, Prisma 6, zod, jose (JWT in an httpOnly cookie),
+  bcryptjs, and multer. It owns every `/api/*` route, all business rules, the
+  database, and photo storage.
 - **Frontend** — `frontend/`, Next.js 16 (App Router, TypeScript, `src/`),
-  Tailwind CSS 4, recharts. It is UI only: every call goes through
-  `frontend/src/lib/api-client.ts`.
-- **Backend** — `backend/`, a standalone Express 5 + TypeScript REST API with
-  PostgreSQL, Prisma 6, zod, jose (JWT in an httpOnly cookie), bcryptjs, and
-  multer. It owns every `/api/*` route, all business rules, the database, and
-  photo storage.
+  Tailwind CSS 4, recharts, on port 3000. It is UI only: every call goes
+  through `frontend/src/lib/api-client.ts`.
 
-The browser always talks to the Next.js origin. `frontend/next.config.ts`
-rewrites `/api/:path*` to `${BACKEND_URL}/api/:path*` (default
-`http://localhost:4000`), so the session cookie stays same-origin and no CORS
-handling is needed in the browser. Uploaded photos are served through the same
-rewrite.
+```text
+Browser ──► Next.js :3000 ──(rewrite /api/:path*)──► Express :4000 ──► PostgreSQL
+            frontend/                                 backend/
+```
 
-## Setup
+The browser only ever talks to the Next.js origin. `frontend/next.config.ts`
+rewrites `/api/:path*` to `${BACKEND_URL}/api/:path*`, so the session cookie is
+same-origin and the browser never makes a CORS request. Uploaded photos come
+through the same rewrite. See `docs/ARCHITECTURE.md` for the cookie flow.
 
-Prerequisites: Node.js 22+, npm, and PostgreSQL (Docker is the quickest option).
+## Prerequisites
 
-1. Start PostgreSQL:
+- Node.js 22+ and npm 10+
+- PostgreSQL 14+ (Docker is the quickest way to get it)
+- Git
 
-   ```bash
-   docker run --name ecowaste-db \
-     -e POSTGRES_USER=postgres \
-     -e POSTGRES_PASSWORD=postgres \
-     -e POSTGRES_DB=ecowaste \
-     -p 5432:5432 -d postgres:16-alpine
-   ```
+## 1. Start the database
 
-2. Create both environment files:
+```bash
+docker run --name ecowaste-db \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=ecowaste \
+  -p 5432:5432 -d postgres:16-alpine
+```
 
-   ```bash
-   cp backend/.env.example backend/.env
-   cp frontend/.env.example frontend/.env
-   ```
+Later: `docker start ecowaste-db` / `docker stop ecowaste-db`. To use a
+PostgreSQL server you already have, create an `ecowaste` database and point
+`DATABASE_URL` at it.
 
-   Edit `backend/.env`: set `DATABASE_URL` / `DIRECT_URL` to your PostgreSQL
-   instance and choose a long random `JWT_SECRET`. The frontend only needs
-   `BACKEND_URL`; it defaults to `http://localhost:4000`.
+## 2. Environment variables
 
-3. Install dependencies. The root package only holds the dev helper
-   (`concurrently`); each app has its own dependencies:
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
 
-   ```bash
-   npm install
-   cd backend && npm install && cd ..
-   cd frontend && npm install && cd ..
-   ```
+`.env` files are never committed; only the `.env.example` files are.
 
-4. Apply the database schema and seed demo data:
+### Backend (`backend/.env`)
 
-   ```bash
-   cd backend
-   npm run db:migrate
-   npm run db:seed
-   cd ..
-   ```
+| Variable | Default / example | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/ecowaste?schema=public` | Prisma connection (pooled URL on Neon) |
+| `DIRECT_URL` | same as `DATABASE_URL` locally | Non-pooled URL used by migrations |
+| `JWT_SECRET` | `replace-with-a-long-random-string` | Signs the session JWT. **Required** in production (`AUTH_SECRET` is accepted as a fallback) |
+| `PORT` | `4000` | API port |
+| `FRONTEND_ORIGIN` | `http://localhost:3000` | Origin allowed by CORS (with credentials) for direct cross-origin calls |
+| `NODE_ENV` | `development` | `production` marks the session cookie `Secure` and enforces `JWT_SECRET` |
 
-5. Start the API and the frontend in two terminals:
+### Frontend (`frontend/.env`)
 
-   ```bash
-   # Terminal 1 — Express API on http://localhost:4000
-   cd backend && npm run dev
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `BACKEND_URL` | `http://localhost:4000` | Where Next proxies `/api/*` and where server layouts call `GET /api/me`. Read at **build** time for the rewrite |
 
-   # Terminal 2 — Next.js on http://localhost:3000
-   cd frontend && npm run dev
-   ```
+## 3. Install and seed
 
-   API health: <http://localhost:4000/api/health>. The frontend also exposes it
-   at <http://localhost:3000/api/health> through the rewrite.
+```bash
+cd backend
+npm install            # also runs prisma generate
+npm run db:migrate     # apply migrations
+npm run db:seed        # demo accounts, 15 lots, 3 orders
+cd ../frontend
+npm install
+cd ..
+```
 
-6. Production builds:
+## 4. Run: backend first, then frontend
 
-   ```bash
-   cd backend && npm run build && npm start
-   cd frontend && npm run build && npm start
-   ```
+```bash
+# Terminal 1 — Express API on http://localhost:4000
+cd backend && npm run dev
 
-   Set `BACKEND_URL` before `npm run build` in `frontend/`: Next compiles the
-   rewrite destination into the build output.
+# Terminal 2 — Next.js on http://localhost:3000
+cd frontend && npm run dev
+```
+
+Open <http://localhost:3000>. Start the API first: until port 4000 is listening,
+every `/api/*` request through the frontend fails.
+
+Health checks: <http://localhost:4000/api/health> (direct) and
+<http://localhost:3000/api/health> (through the rewrite).
+
+### Shortcut: both apps from the root
+
+The root `package.json` holds two convenience scripts. It needs its own install
+(only `concurrently`), on top of the two app installs above:
+
+```bash
+npm install       # root, once
+npm run dev       # runs backend and frontend together (prefixed api / web)
+npm run smoke     # runs the backend smoke test
+```
 
 ## Demo accounts
 
@@ -100,217 +123,116 @@ Created by `npm run db:seed` in `backend/`:
 | User | `user2@ecowaste.test` | `User1234!` | Sam Chen |
 | User | `user3@ecowaste.test` | `User1234!` | Jordan Lee |
 
-The seed also creates 15 demo lots with material-specific Wikimedia Commons
-photo links, a completed handover order, and two pending orders — so the
-marketplace, My orders, and the lot timelines all show real data on first run.
-
+Users land on `/marketplace`; the officer lands on `/officer/dashboard`.
 Public registration creates USER accounts only; officers come from the seed.
+The seed also creates 15 demo lots with material-specific Wikimedia Commons
+photo links (see `docs/PHOTO_CREDITS.md`), a completed order, and two pending
+orders. Re-running the seed is idempotent.
+
+## Smoke tests
+
+`backend/scripts/smoke.mjs` is an end-to-end API check (health, auth, lots,
+uploads, orders, timeline, admin) that prints PASS/FAIL per check and exits
+non-zero on any failure. It needs a running API and a seeded database.
+
+```bash
+# with the API running (step 4)
+cd backend && npm run smoke
+# or from the root
+npm run smoke
+```
+
+By default it targets `http://localhost:4000`. To test another API (or the
+frontend proxy), set `API_URL`:
+
+```bash
+API_URL=http://localhost:3000 npm run smoke   # bash
+$env:API_URL="http://localhost:3000"; npm run smoke   # PowerShell
+```
 
 ## Scripts
-
-Frontend (`cd frontend`):
-
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Next.js dev server with hot reload on `:3000` |
-| `npm run build` | Production build |
-| `npm start` | Run the production frontend on `:3000` |
-| `npm run lint` | ESLint |
 
 Backend (`cd backend`):
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Express API with hot reload on `:4000` |
+| `npm run dev` | API with hot reload on `:4000` |
 | `npm run build` | Generate Prisma Client and compile to `dist/` |
 | `npm start` | Run the compiled API |
-| `npm run db:migrate` | Create and apply Prisma migrations |
+| `npm run db:migrate` | Create and apply Prisma migrations (development) |
 | `npm run db:seed` | Seed demo users, lots, and orders |
-| `npm run db:generate` | Regenerate Prisma Client from the schema |
+| `npm run db:generate` | Regenerate Prisma Client |
 | `npm run db:studio` | Open Prisma Studio |
-| `npm run smoke` | End-to-end API checks (API must be running) |
+| `npm run smoke` | End-to-end API checks |
 
-## Folder structure
+Frontend (`cd frontend`):
 
-```
-backend/
-  package.json        Express API scripts and dependencies
-  tsconfig.json       NodeNext ESM build → dist/
-  .env.example        DATABASE_URL, DIRECT_URL, JWT_SECRET, PORT,
-                      FRONTEND_ORIGIN, NODE_ENV
-  prisma/
-    schema.prisma     data model — single source of truth for all types
-    seed.ts           demo data: 4 users, 15 lots, 3 orders with events
-    migrations/       applied SQL migrations
-  scripts/
-    smoke.mjs         end-to-end API checks (health → auth → lots → orders → …)
-  src/
-    server.ts         express.json, cookieParser, CORS, routers, listen
-    env.ts            loads backend/.env without dotenv
-    routes/           thin Express routers mounted under /api
-    features/         service.ts + schema.ts + types.ts for auth, lots, orders,
-                      events, admin, classifier
-    lib/              db.ts, auth.ts, http.ts, constants.ts
-  uploads/            ignored placeholder (photos are stored in PostgreSQL)
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Next.js dev server on `:3000` |
+| `npm run build` | Production build |
+| `npm start` | Production server on `:3000` |
+| `npm run lint` | ESLint |
 
-frontend/
-  package.json        Next.js scripts and dependencies (no Prisma)
-  next.config.ts      /api/:path* rewrite to ${BACKEND_URL}
-  .env.example        BACKEND_URL
-  src/
-    app/
-      (auth)/         login, register pages (public layout)
-      (user)/         marketplace, lots, my-lots, my-orders, profile
-      officer/        dashboard, users, lots (officer-only layout + sidebar)
-      layout.tsx      root layout: Navbar + footer
-      page.tsx        home/landing page
+## Production notes
 
-    features/
-      auth/           login/profile components
-      lots/           marketplace, lot detail, create/edit UI
-      orders/         buyer/seller order UI
-      events/         Timeline component
-      admin/          officer dashboard/charts/views
+Deploy the two apps separately; the browser only needs to reach the frontend.
 
-    components/
-      ui/             Badge, Button, Card, Input, Select, Table, Pagination, Toast
-      layout/         Navbar, OfficerSidebar, PagePlaceholder
+**Database** (e.g. Neon): pooled connection string → `DATABASE_URL`, direct
+connection string (no `-pooler`) → `DIRECT_URL`. Apply migrations once with
+`cd backend && npx prisma migrate deploy`, then `npm run db:seed` if you want
+the demo accounts.
 
-    lib/
-      api-client.ts   browser fetch wrapper (same-origin /api paths, cookies)
-      session.ts      server-side GET /api/me with the forwarded cookie
-      types.ts        string unions + API response types (no @prisma/client)
-      constants.ts    display labels and badge colours for all enums
+**Backend host** (Render, Railway, Fly.io, any Node host):
 
-  desktop/            optional Electron officer console (loads :3000)
+- Build `npm run build`, start `npm start`.
+- Set `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `PORT`, `NODE_ENV=production`.
+  The API refuses to start in production without `JWT_SECRET`.
+- Set `FRONTEND_ORIGIN` to the public frontend URL (e.g.
+  `https://ecowaste.example.com`). It is the only origin CORS allows with
+  credentials. The normal browser flow goes through the frontend proxy and does
+  not use CORS, but keep it correct for direct calls.
+- Cookie settings: the session cookie `ecowaste_session` is `HttpOnly`,
+  `SameSite=Lax`, `Path=/`, valid one day, with no `Domain` attribute, so the
+  browser stores it for the frontend host it came through. `NODE_ENV=production`
+  adds `Secure`, so the frontend **must** be served over HTTPS or the browser
+  drops the cookie and login appears to do nothing.
+- Photos are stored in PostgreSQL, so the API has no local-disk dependency.
 
-docs/                 ARCHITECTURE.md, API.md, PROGRESS.md, RUNNING.md,
-                      PHOTO_CREDITS.md
-```
+**Frontend host** (Vercel or any Node host):
 
-## Architecture rules
-
-```text
-Page / Component
-      ↓
-frontend/src/lib/api-client.ts
-      ↓  same-origin /api request (Next rewrite) + session cookie
-backend/src/routes/<feature>.routes.ts
-      ↓
-backend/src/features/<feature>/service.ts
-      ↓
-Prisma → PostgreSQL
-```
-
-- Pages and components never import Prisma, services, or backend code.
-- Express routers stay thin: auth/role middleware, zod parse, one service call,
-  JSON response.
-- Business rules and all database access live in the backend.
-- Prisma enums are the source of truth in the backend; the frontend mirrors
-  them as string unions in `frontend/src/lib/types.ts`.
-- Server layouts guard pages with `getSession()` from
-  `frontend/src/lib/session.ts`, which calls `GET /api/me` and forwards the
-  incoming `Cookie` header. There is no Next.js middleware.
+- Set `BACKEND_URL` to the API's URL **before** `npm run build`. Next compiles
+  the rewrite destination into the build, so changing it later needs a rebuild,
+  not just a restart. The URL must be reachable from the frontend server; it
+  does not need to be public.
+- Start with `npm start`. Uploads are capped at 4 MB (Vercel bodies max out at
+  4.5 MB).
 
 ## AI classification
 
-AI classification is intentionally a stub in this project. The classifier
-always returns `{ label: null, confidence: 0, stub: true }` — the user always
-selects the material themselves.
+Classification is intentionally a stub: `classify()` in
+`backend/src/features/classifier/service.ts` returns
+`{ label: null, confidence: 0, stub: true }`, and the user always selects the
+material. To plug in a real model, replace that function. It receives
+`imagePath` (`/api/uploads/<id>`; the `Photo` row already exists) and returns a
+`Material` value plus a 0–1 confidence that the user can confirm or override.
 
-To plug in a real model, replace the `classify()` function in
-**`backend/src/features/classifier/service.ts`**. The function signature is:
+## Electron officer console (optional)
 
-```ts
-export async function classify(imagePath: string): Promise<{
-  label: Material | null;
-  confidence: number;
-  stub: boolean;
-}>;
-```
-
-The photo is already stored as a `Photo` row before `classify()` is called
-(`imagePath` is `/api/uploads/<id>`). Return a `Material` enum value and a
-0–1 confidence score; the user can confirm or override the suggestion in the
-create-lot form.
-
-## Notes
-
-- Never commit `.env`; keep `backend/.env.example` and
-  `frontend/.env.example` current.
-- Lot photos are stored as `Photo` rows in PostgreSQL and served from
-  `/api/uploads/<id>` through the frontend rewrite. Max upload size is 4 MB.
-  Seeded demo lots use external Wikimedia Commons image links (one per
-  material) so no photo files are committed; see `docs/PHOTO_CREDITS.md`.
-- Architecture decisions, the full API reference, and task progress are in
-  `docs/`. Step-by-step setup is in `docs/RUNNING.md`.
-- See `AGENTS.md` for the layering rules and definition of done.
-
-## Deploy
-
-Photos live in PostgreSQL (`Photo` rows), so the backend has no local-disk
-dependency.
-
-1. Create a Neon project. Use the **pooled** connection string as
-   `DATABASE_URL` (the host usually contains `-pooler`) and the **direct**
-   connection string as `DIRECT_URL` (no `-pooler`). Prisma migrations need
-   `DIRECT_URL`.
-2. Deploy `backend/` to a Node host (Render, Railway, Fly.io, or similar).
-   Build with `npm run build`, start with `npm start`, and set
-   `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `PORT`, `FRONTEND_ORIGIN`, and
-   `NODE_ENV=production`. Production refuses to start without `JWT_SECRET`
-   (or `AUTH_SECRET`) and sets the session cookie `Secure`.
-3. Apply migrations once, then seed if you want demo accounts:
-
-   ```bash
-   cd backend
-   npx prisma migrate deploy
-   npm run db:seed
-   ```
-
-4. Deploy `frontend/` to Vercel or another Node host. Set `BACKEND_URL` to the
-   deployed API URL **before building**, run `npm run build`, and start with
-   `npm start`. The frontend server proxies `/api/*` to the API, so the browser
-   only ever sees the frontend origin.
-
-## Electron officer console
-
-`frontend/desktop/` is a minimal Electron wrapper that opens the officer area
-in a dedicated desktop window. It does not duplicate any Next.js code — it
-simply loads the running web server.
-
-**Setup** (run once, inside `frontend/desktop/`):
+`frontend/desktop/` is a minimal Electron wrapper that loads the running
+frontend at `/officer/dashboard`:
 
 ```bash
 cd frontend/desktop
 npm install
+npm start                                   # frontend must be running on :3000
+APP_URL=http://192.168.1.10:3000 npm start  # another host
 ```
 
-**Run** (the Next.js server must already be running):
+## More documentation
 
-```bash
-# Terminal 1 — from frontend/
-npm run dev          # or: npm run build && npm start
-
-# Terminal 2 — launch the desktop app
-cd frontend/desktop
-npm start
-```
-
-The window opens at `http://localhost:3000/officer/dashboard` by default.
-To point it at a different host set `APP_URL` before launching:
-
-```bash
-APP_URL=http://192.168.1.10:3000 npm start
-```
-
-The app menu has three sections:
-
-- **View** — navigate to Dashboard / Users / Lots (Cmd/Ctrl+1/2/3), reload,
-  force-reload, and toggle DevTools.
-- **Window** — minimise, zoom, close.
-- **Help** — open the officer dashboard or the API health check in the system
-  browser.
-
-If the server is unreachable when the window opens, an inline error page with
-a Retry button is shown instead of a blank white screen.
+- `AGENTS.md` — layering rules, folder map, definition of done
+- `docs/ARCHITECTURE.md` — architecture, proxy rewrite, cookie flow, data model
+- `docs/API.md` — endpoint reference
+- `docs/RUNNING.md` — detailed step-by-step setup and troubleshooting
+- `docs/PROGRESS.md` — task status and notes

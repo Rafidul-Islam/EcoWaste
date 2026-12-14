@@ -13,6 +13,26 @@ EcoWaste is split into two deployable apps:
 The API contract (paths, request bodies, response shapes, status codes) is
 unchanged from the previous single-app version.
 
+```text
+Browser (only ever talks to the frontend origin)
+   │  page request                    │  /api/* request (fetch, <img>), session cookie
+   ▼                                  ▼
+frontend/  Next.js :3000
+   server layouts: getSession()       next.config.ts rewrite
+   → GET ${BACKEND_URL}/api/me        /api/:path* → ${BACKEND_URL}/api/:path*
+     with the forwarded Cookie
+   │                                  │
+   └──────────────┬───────────────────┘
+                  ▼
+backend/  Express :4000
+   cors → express.json → cookieParser
+   → routes/<feature>.routes.ts (requireAuth / requireRole, zod parse)
+   → features/<feature>/service.ts (business rules, $transaction + logEvent)
+   → Prisma (lib/db.ts) → errorHandler on failure
+                  ▼
+PostgreSQL (all data, including Photo bytes)
+```
+
 ## Folder map
 
 ```text
